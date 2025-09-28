@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Code directionnel – Boussole vintage (U D R L)</title>
+  <style>
+    :root{
+      --bg:#0b0b0b;
+      --text:#f2f3f5;
+      --panel:#0e0e0ecc;
+      --green:#16a34a; /* CORRECT */
+      --red:#ef4444;   /* ERREUR  */
+      /* Palette "vintage boussole" */
+      --brass1:#8c6b2f;
+      --brass2:#c2a25a;
+      --brass3:#e0c983;
+      --ebony:#1a1712;
+      /* Palette Marrakech pour la pluie */
+      --m1:#d97706; --m2:#b45309; --m3:#e11d48; --m4:#2dd4bf; --m5:#10b981;
+    }
+    html,body{height:100%}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Inter,Roboto,Arial,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+    canvas#matrix{position:fixed;inset:0;z-index:0;display:block;background:#000}
+
+    /* Panneau principal */
+    .panel{position:relative;z-index:2;display:grid;place-items:center;height:100%;padding:clamp(10px,2vmin,22px)}
+    .card{width:min(94vw,560px);background:var(--panel);border:1px solid rgba(255,255,255,.08);border-radius:22px;box-shadow:0 12px 30px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.05);backdrop-filter:blur(6px) saturate(120%);-webkit-backdrop-filter:blur(6px) saturate(120%);padding:clamp(14px,2.6vmin,24px)}
+    .title{margin:0 0 8px;font-weight:700;text-align:center;letter-spacing:.2px}
+
+    .entered{display:flex;justify-content:center;gap:10px;margin:6px 0 14px;font-size:clamp(18px,5.2vmin,28px);letter-spacing:4px}
+    .entered span{min-width:1.2ch;text-align:center;border-bottom:2px solid rgba(255,255,255,.18);padding:2px 6px;border-radius:6px}
+
+    /* Boussole vintage */
+    .compass-wrap{display:grid;place-items:center}
+    .compass{
+      position:relative; width:min(82vw,420px); aspect-ratio:1/1; border-radius:50%;
+      background:
+        radial-gradient(120% 120% at 30% 30%, rgba(255,255,255,.10), rgba(255,255,255,.02) 60%),
+        radial-gradient(circle at 50% 50%, #2a2317, #15120e 72%);
+      box-shadow: inset 0 0 0 2px rgba(0,0,0,.6), inset 0 0 30px rgba(0,0,0,.6), 0 10px 30px rgba(0,0,0,.5);
+      border: 8px solid transparent; /* anneau laiton */
+      border-image: radial-gradient(circle, var(--brass3), var(--brass1)) 1;
+    }
+    /* Couronne graduations */
+    .compass::before{
+      content:""; position:absolute; inset:10px; border-radius:50%;
+      background:
+        repeating-conic-gradient(from -2deg, rgba(255,255,255,.08) 0 2deg, transparent 2deg 8deg),
+        radial-gradient(circle at 50% 50%, transparent 60%, rgba(255,255,255,.06) 61% 62%, transparent 63% 100%);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.05);
+      pointer-events:none;
+    }
+    /* Rosace centrale laiton */
+    .rose{position:absolute; inset:22% 22%; border-radius:50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.18), rgba(255,255,255,.06) 40%, rgba(0,0,0,.4) 70%),
+                  radial-gradient(circle at 50% 50%, var(--brass3), var(--brass1));
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.15), 0 2px 18px rgba(0,0,0,.5);
+    }
+    .dir-label{position:absolute;font-weight:800;letter-spacing:.12em;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+    .N{top:8px;left:50%;transform:translate(-50%,0)}
+    .S{bottom:8px;left:50%;transform:translate(-50%,0)}
+    .E{right:10px;top:50%;transform:translate(0,-50%)}
+    .W{left:10px;top:50%;transform:translate(0,-50%)}
+
+    /* Boutons directionnels façon médaillons */
+    .dir-btn{position:absolute;display:grid;place-items:center;width:22%;aspect-ratio:1/1;border-radius:50%;
+      color:#e7e6e2;font-size: clamp(22px,6.8vmin,34px);font-weight:900;user-select:none;cursor:pointer;
+      background: radial-gradient(120% 140% at 30% 20%, rgba(255,255,255,.18), rgba(255,255,255,.06) 60%, rgba(255,255,255,.02)),
+                  radial-gradient(circle at 50% 50%, #3a3021, #1c1812 70%);
+      border:1px solid rgba(255,255,255,.12);
+      box-shadow: 0 6px 16px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.05);
+      transition: transform .08s ease, filter .2s ease;
+      touch-action: manipulation;
+    }
+    .dir-btn:active{ transform: scale(.95); filter: brightness(1.15); }
+    .up{top:7%;left:50%;transform:translate(-50%,0)}
+    .down{bottom:7%;left:50%;transform:translate(-50%,0)}
+    .left{left:7%;top:50%;transform:translate(0,-50%)}
+    .right{right:7%;top:50%;transform:translate(0,-50%)}
+
+    .status{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;font-size:clamp(18px,6vmin,32px);font-weight:800;letter-spacing:.6px;text-transform:uppercase;text-shadow:0 2px 10px rgba(0,0,0,.45);opacity:0;transition:opacity .25s ease,filter .25s ease;filter:drop-shadow(0 4px 20px rgba(0,0,0,.35))}
+    .status.show{opacity:1}
+    .status.ok{color:var(--green)}
+    .status.err{color:var(--red)}
+
+    @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+    .shake{animation:shake .35s ease both}
+  </style>
+</head>
+<body>
+  <!-- Fond "Matrix Marrakech" conservé mais discret -->
+  <canvas id="matrix" aria-hidden="true"></canvas>
+
+  <main class="panel" aria-live="polite">
+    <section class="card" aria-label="Boussole – saisie directionnelle">
+      <h1 class="title">Entrez le code directionnel</h1>
+      <div class="entered" id="entered" aria-label="séquence saisie">
+        <span id="d1">_</span><span id="d2">_</span><span id="d3">_</span><span id="d4">_</span>
+      </div>
+
+      <div class="compass-wrap">
+        <div class="compass" id="compass">
+          <div class="dir-label N">N</div>
+          <div class="dir-label S">S</div>
+          <div class="dir-label E">E</div>
+          <div class="dir-label W">O</div>
+          <div class="rose" aria-hidden="true"></div>
+
+          <button class="dir-btn up" data-dir="U" aria-label="Haut">▲</button>
+          <button class="dir-btn right" data-dir="R" aria-label="Droite">►</button>
+          <button class="dir-btn down" data-dir="D" aria-label="Bas">▼</button>
+          <button class="dir-btn left" data-dir="L" aria-label="Gauche">◄</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="status" class="status" role="status" aria-live="assertive"></div>
+
+  <script>
+    /* Effet Matrix Marrakech (ralenti) */
+    (function matrixEffect(){
+      const c = document.getElementById('matrix');
+      const ctx = c.getContext('2d');
+      let W,H,fontSize,cols,drops; const glyphs='アカサタナ0123456789ABCDEF✧◇◆';
+      const palette=[get('--m1'),get('--m2'),get('--m3'),get('--m4'),get('--m5')];
+      function get(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+      function resize(){W=c.width=innerWidth;H=c.height=innerHeight;fontSize=Math.max(14,Math.floor(Math.min(W,H)/50));cols=Math.floor(W/fontSize);drops=Array(cols).fill(0)}
+      addEventListener('resize',resize,{passive:true}); resize(); let t=0;
+      (function draw(){ctx.fillStyle='rgba(0,0,0,.08)';ctx.fillRect(0,0,W,H);ctx.font=fontSize+'px monospace';
+        for(let i=0;i<cols;i++){ctx.fillStyle=palette[(i+Math.floor(t/12))%palette.length];const ch=glyphs.charAt((i*7+t)%glyphs.length);ctx.fillText(ch,i*fontSize,drops[i]*fontSize);if(drops[i]*fontSize>H&&Math.random()>0.975)drops[i]=0;else drops[i]+=0.6}
+        t++; requestAnimationFrame(draw)})()
+    })();
+
+    /* Logique boussole: séquence cible U D R L */
+    (function compassCode(){
+      const TARGET=['U','D','R','L'];
+      const status=document.getElementById('status');
+      const entered=document.getElementById('entered');
+      const slots=[...entered.querySelectorAll('span')];
+      const compass=document.getElementById('compass');
+      let buf=[];
+      const AC=window.AudioContext||window.webkitAudioContext; const audioCtx=new AC();
+      function beep(hz=520,dur=0.07,gain=0.05){const o=audioCtx.createOscillator();const g=audioCtx.createGain();o.type='sine';o.frequency.value=hz;g.gain.value=gain;o.connect(g);g.connect(audioCtx.destination);o.start();setTimeout(()=>o.stop(),dur*1000)}
+      function vibe(ms=18){if('vibrate' in navigator) try{navigator.vibrate(ms)}catch(_){} }
+      function render(){
+        const map={U:'↑',D:'↓',R:'→',L:'←'}; slots.forEach((s,i)=>s.textContent = buf[i] ? map[buf[i]] : '_');
+      }
+      function showStatus(ok){status.textContent=ok?'CORRECT':'ERREUR'; status.className='status show '+(ok?'ok':'err'); if(!ok){compass.classList.add('shake'); setTimeout(()=>compass.classList.remove('shake'),380)}}
+      function clearSoon(){setTimeout(()=>{buf=[]; render(); status.className='status'},1200)}
+
+      function push(dir){ if(buf.length>=4) return; try{audioCtx.resume()}catch(_){} vibe(12); beep( okTone(), 0.06, 0.05 ); buf.push(dir); render(); if(buf.length===4){ const ok=buf.every((d,i)=>d===TARGET[i]); showStatus(ok); if(ok){ setTimeout(()=>beep(740,0.08,0.06),120); setTimeout(()=>beep(880,0.10,0.06),240);} clearSoon(); } }
+      function okTone(){ const base={U:560,D:480,R:640,L:520}; return base[buf[buf.length-1]]||520 }
+
+      // Clicks
+      addEventListener('click', (e)=>{ const b=e.target.closest('.dir-btn'); if(!b) return; push(b.dataset.dir) });
+      // Clavier flèches
+      addEventListener('keydown', (e)=>{ const k=e.key; if(k==='ArrowUp') push('U'); else if(k==='ArrowDown') push('D'); else if(k==='ArrowRight') push('R'); else if(k==='ArrowLeft') push('L'); }, {passive:true});
+
+      render();
+    })();
+  </script>
+</body>
+</html>
